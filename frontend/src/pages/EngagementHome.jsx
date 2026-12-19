@@ -11,6 +11,9 @@ import ScopeModal from "../components/ScopeModal";
 import AssistantPanel from "../assistant/AssistantPanel";
 import { assistantStatus } from "../assistant/api";
 import { TABS, engagementKindLabel, profileOf } from "../profiles";
+import QaResultSummary from "../qa/QaResultSummary";
+import QaTab from "../qa/QaTab";
+import { runQaScan } from "../qa/shared";
 import ScoreEditor, { ScoreChip } from "../scoring/ScoreEditor";
 import { severityEnumFor } from "../scoring";
 import OperatorLog from "./OperatorLog";
@@ -113,10 +116,11 @@ function EngagementHome() {
                         key={key}
                         onClick={() => setSearchParams({ tab: key })}
                         aria-current={tab === key ? "page" : undefined}
-                        className={`px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${tab === key
+                        className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 ${tab === key
                             ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
                             : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
                     >
+                        {TABS[key].ai && <Sparkles size={14} className="text-indigo-500 dark:text-indigo-400" />}
                         {profile.tabLabels?.[key] ?? TABS[key].label}
                     </button>
                 ))}
@@ -127,6 +131,7 @@ function EngagementHome() {
             {TABS[tab].records && <RecordsTab key={tab} engagementId={engagementId} config={RECORD_TYPES[TABS[tab].records]} />}
             {tab === "scope" && <ScopeTab engagement={engagement} onChanged={load} />}
             {tab === "findings" && <FindingsTab engagement={engagement} report={report} onReportCreated={load} />}
+            {tab === "qa" && <QaTab engagement={engagement} report={report} />}
             {tab === "log" && <OperatorLog engagementId={engagementId} embedded />}
             {tab === "roe" && <RoeTab engagement={engagement} />}
             {tab === "report" && <ReportTab engagement={engagement} report={report} onReportCreated={load} />}
@@ -370,7 +375,7 @@ function FindingsTab({ engagement, report, onReportCreated }) {
     if (!loading && openSection) {
         return (
             <>
-                <FindingDetail key={openSection.id} section={openSection} onBack={backToList} onSaved={loadSections} onManageImages={() => setImagesFor(openSection)} onDelete={() => askDelete(openSection)} />
+                <FindingDetail key={openSection.id} section={openSection} engagement={engagement} onBack={backToList} onSaved={loadSections} onManageImages={() => setImagesFor(openSection)} onDelete={() => askDelete(openSection)} />
                 {deleteModal}
                 <ImageManagementModal
                     isOpen={!!imagesFor}
@@ -527,7 +532,7 @@ function ChipEditor({ values, onChange, placeholder, chipClass }) {
  * markdown fields keep a live preview under the raw editor. Edits stay
  * local until "Save edits" is pressed.
  */
-function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
+function FindingDetail({ section, engagement, onBack, onManageImages, onSaved, onDelete }) {
     const f = section.reportFinding;
     const images = Array.isArray(f.images) ? f.images : [];
 
@@ -544,6 +549,22 @@ function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
         scores: Array.isArray(f.scores) ? f.scores : [],
     });
     const [draft, setDraft] = useState(fromFinding);
+    const [qaRunning, setQaRunning] = useState(false);
+    const [qaError, setQaError] = useState("");
+
+    // Re-run the AI review for this one finding; scans the last saved version.
+    const rerunQa = async () => {
+        setQaRunning(true);
+        setQaError("");
+        try {
+            await runQaScan(f, engagement);
+            await onSaved?.();
+        } catch (err) {
+            setQaError(err.message);
+        } finally {
+            setQaRunning(false);
+        }
+    };
     const [editorsOpen, setEditorsOpen] = useState({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -638,6 +659,13 @@ function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
             </div>
 
             {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+            {f.qaResult && (
+                <div className="bg-white dark:bg-gray-800 rounded-lg">
+                    <QaResultSummary qa={f.qaResult} onRerun={rerunQa} rerunning={qaRunning} />
+                    {qaError && <p className="px-3 pb-2 text-xs text-red-600 dark:text-red-400">Re-run failed: {qaError}</p>}
+                </div>
+            )}
 
             <div className={`${card} space-y-5`}>
                 {/* Title, severity and reference: a heading when reviewing, inputs when editing. */}
