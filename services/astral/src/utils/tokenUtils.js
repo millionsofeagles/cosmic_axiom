@@ -54,6 +54,7 @@ export function generateToken(user) {
     return jwt.sign(
         {
             sub: user.id,
+            username: user.username,
             email: user.email,
             role: user.role,
             jti: uuidv4(),
@@ -68,10 +69,16 @@ export async function verifyToken(token) {
     try {
         const decoded = jwt.verify(token, publicKey, { algorithms: ['RS256'] });
         const jti = decoded.jti;
-        // If a token with this jti exists, it's revoked
-        const revokedToken = await prisma.token.findUnique({ where: { jti } });
+        // Revocation check, and the user's current username in the same round
+        // trip: downstream services record attribution from the verified
+        // payload, so it must identify the user even for a session issued
+        // before the username claim existed.
+        const [revokedToken, user] = await Promise.all([
+            prisma.token.findUnique({ where: { jti } }),
+            decoded.sub ? prisma.user.findUnique({ where: { id: decoded.sub }, select: { username: true } }) : null,
+        ]);
         if (revokedToken) return null;
-        return { valid:true, payload: decoded}
+        return { valid: true, payload: { ...decoded, username: user?.username ?? decoded.username } };
     } catch (err) {
         // Don't leak token or sensitive details. A token that fails
         // verification is invalid: return null, as for a revoked one, so the
