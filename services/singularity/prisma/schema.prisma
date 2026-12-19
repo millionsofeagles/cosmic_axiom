@@ -70,6 +70,10 @@ model ReportFinding {
   description    String         @db.Text
   recommendation String         @db.Text
   impact         String         @db.Text
+  reproductionSteps String?     @db.Text
+  // Operator attribution for the UI; set from the token at creation,
+  // never updated, and deliberately absent from generated reports.
+  createdBy      String?
   severity       Severity
   reference      String?
   tags           Json           @default("[]")
