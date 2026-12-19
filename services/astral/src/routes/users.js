@@ -36,9 +36,20 @@ router.post('/login', async (req, res) => {
     const { username, password } = req.body;
 
     try {
-        const user = await prisma.user.findUnique({ where: { username } });
+        const user = await prisma.user.findUnique({ 
+            where: { username },
+            select: {
+                id: true,
+                username: true,
+                name: true,
+                role: true,
+                passwordHash: true,
+                customerId: true,
+                isActive: true
+            }
+        });
 
-        if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+        if (!user || !user.isActive || !bcrypt.compareSync(password, user.passwordHash)) {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
@@ -50,7 +61,16 @@ router.post('/login', async (req, res) => {
 
         const token = generateToken(user);
 
-        res.json({ token, user });
+        res.json({ 
+            token, 
+            user: {
+                id: user.id,
+                username: user.username,
+                name: user.name,
+                role: user.role,
+                customerId: user.customerId
+            }
+        });
     } catch (err) {
         console.error('Login failed:', err.message);
         res.status(500).json({ error: 'Login failed' });

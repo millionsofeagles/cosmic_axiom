@@ -5,10 +5,13 @@ import { authenticateRequest } from '../middleware/authenticateRequest.js';
 const router = Router();
 const prisma = new PrismaClient();
 
-// Get all RoE documents (across all engagements)
+// Get all RoE documents (with optional engagementId filtering)
 router.get('/', authenticateRequest, async (req, res) => {
     try {
+        const { engagementId } = req.query;
+        
         const roes = await prisma.rulesOfEngagement.findMany({
+            where: engagementId ? { engagementId } : undefined,
             include: {
                 sections: {
                     orderBy: { position: 'asc' }
@@ -19,7 +22,7 @@ router.get('/', authenticateRequest, async (req, res) => {
         
         res.json(roes);
     } catch (error) {
-        console.error('Error fetching all RoE documents:', error);
+        console.error('Error fetching RoE documents:', error);
         res.status(500).json({ error: 'Failed to fetch RoE documents' });
     }
 });

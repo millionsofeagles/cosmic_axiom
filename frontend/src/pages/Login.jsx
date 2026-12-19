@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Typewriter } from "react-simple-typewriter";
+import { jwtDecode } from "jwt-decode";
 
 function Login() {
     const navigate = useNavigate();
@@ -78,6 +79,7 @@ function Login() {
         setLoading(true);
     
         try {
+            // Single login endpoint - system determines user type
             const response = await fetch(`${import.meta.env.VITE_SATELLITE_URL}/users/login`, {
                 method: "POST",
                 headers: {
@@ -93,7 +95,14 @@ function Login() {
             }
     
             localStorage.setItem("token", data.token);
-            navigate("/dashboard");
+            
+            // Decode token to determine user type and redirect appropriately
+            const decoded = jwtDecode(data.token);
+            if (decoded.role === "CUSTOMER") {
+                navigate("/portal/dashboard");
+            } else {
+                navigate("/dashboard");
+            }
         } catch (err) {
             setError(err.message);
             setLoading(false);
@@ -150,6 +159,7 @@ function Login() {
                                 type="text"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
+                                placeholder="Enter username"
                                 className="w-full p-3 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 required
                             />

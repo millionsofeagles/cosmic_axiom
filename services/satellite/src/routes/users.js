@@ -53,6 +53,7 @@ router.post('/login', async (req, res) => {
         });
         res.status(response.status).json(response.data);
     } catch (error) {
+        console.error('satellite: Login proxy error:', error.message);
         res
             .status(error.response?.status || 500)
             .json(error.response?.data || { error: 'Login failed' });

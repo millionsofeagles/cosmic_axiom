@@ -1,6 +1,7 @@
 import { generatePdf, generateBriefingPdf, generateRoePdf } from "../services/generateReport.js";
 import fs from "fs";
 import path from "path";
+import axios from "axios";
 
 export const generatePdfReport = async (req, res) => {
     const { report, engagement, existingFilename } = req.body;
@@ -80,5 +81,110 @@ export const deleteFile = async (req, res) => {
     } catch (err) {
         console.error("Failed to delete file:", err.message);
         res.status(500).json({ error: "File deletion failed" });
+    }
+};
+
+// New functions for serving PDFs by ID
+export const servePdfReportById = async (req, res) => {
+    const { id } = req.params;
+    
+    if (!id) {
+        return res.status(400).json({ error: "Missing report ID" });
+    }
+
+    try {
+        const SINGULARITY_URL = process.env.SINGULARITY_URL;
+        const FORGE_URL = process.env.FORGE_URL;
+        
+        // Fetch report data
+        const reportRes = await axios.get(`${SINGULARITY_URL}/reports/${id}`, {
+            headers: { Authorization: req.headers.authorization }
+        });
+        
+        // Fetch engagement data
+        const engagementRes = await axios.get(`${FORGE_URL}/engagement/${reportRes.data.engagementId}`, {
+            headers: { Authorization: req.headers.authorization }
+        });
+        
+        // Generate PDF and serve it directly
+        const filePath = await generatePdf({
+            report: reportRes.data,
+            engagement: engagementRes.data
+        });
+        
+        const outputDir = path.resolve("generated");
+        const fullPath = path.join(outputDir, filePath);
+        
+        // Send the PDF file
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'inline; filename="report.pdf"');
+        
+        const fileStream = fs.createReadStream(fullPath);
+        fileStream.pipe(res);
+        
+        // Clean up file after sending
+        fileStream.on('end', () => {
+            setTimeout(() => {
+                if (fs.existsSync(fullPath)) {
+                    fs.unlinkSync(fullPath);
+                }
+            }, 1000);
+        });
+        
+    } catch (err) {
+        console.error("Failed to serve PDF report:", err.message);
+        res.status(500).json({ error: "Failed to generate PDF report" });
+    }
+};
+
+export const servePdfRoeById = async (req, res) => {
+    const { id } = req.params;
+    
+    if (!id) {
+        return res.status(400).json({ error: "Missing RoE ID" });
+    }
+
+    try {
+        const SINGULARITY_URL = process.env.SINGULARITY_URL;
+        const FORGE_URL = process.env.FORGE_URL;
+        
+        // Fetch RoE data
+        const roeRes = await axios.get(`${SINGULARITY_URL}/roe/${id}`, {
+            headers: { Authorization: req.headers.authorization }
+        });
+        
+        // Fetch engagement data
+        const engagementRes = await axios.get(`${FORGE_URL}/engagement/${roeRes.data.engagementId}`, {
+            headers: { Authorization: req.headers.authorization }
+        });
+        
+        // Generate PDF and serve it directly
+        const filePath = await generateRoePdf({
+            roe: roeRes.data,
+            engagement: engagementRes.data
+        });
+        
+        const outputDir = path.resolve("generated");
+        const fullPath = path.join(outputDir, filePath);
+        
+        // Send the PDF file
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'inline; filename="roe.pdf"');
+        
+        const fileStream = fs.createReadStream(fullPath);
+        fileStream.pipe(res);
+        
+        // Clean up file after sending
+        fileStream.on('end', () => {
+            setTimeout(() => {
+                if (fs.existsSync(fullPath)) {
+                    fs.unlinkSync(fullPath);
+                }
+            }, 1000);
+        });
+        
+    } catch (err) {
+        console.error("Failed to serve PDF RoE:", err.message);
+        res.status(500).json({ error: "Failed to generate PDF RoE" });
     }
 };

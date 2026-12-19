@@ -13,13 +13,20 @@ const privateKey = fs.readFileSync("src/keys/"+process.env.JWT_PRIVATE_KEY, 'utf
 const publicKey = fs.readFileSync("src/keys/"+process.env.JWT_PUBLIC_KEY, 'utf8');
 
 export function generateToken(user) {
+    const payload = {
+        sub: user.id,
+        username: user.username,
+        role: user.role,
+        jti: uuidv4(),
+    };
+    
+    // Add customerId for customer users
+    if (user.customerId) {
+        payload.customerId = user.customerId;
+    }
+    
     return jwt.sign(
-        {
-            sub: user.id,
-            email: user.email,
-            role: user.role,
-            jti: uuidv4(),
-        },
+        payload,
         privateKey,
         {   algorithm: 'RS256',
             expiresIn: TOKEN_EXPIRY }

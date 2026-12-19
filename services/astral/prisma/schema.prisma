@@ -23,12 +23,18 @@ model User {
   id           String   @id @default(uuid())
   username     String   @unique
   name         String
-  role         String
+  role         UserRole @default(CUSTOMER)
   passwordHash String
+  customerId   String?  // Links to Customer in Forge service (for customer users)
+  isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt @default(now())
   lastLogin    DateTime?
   tokens       Token[]
   apiKeys      ApiKey[]
+  
+  @@index([customerId])
+  @@index([role])
 }
 
 model ApiKey {
@@ -47,4 +53,12 @@ model ApiKey {
   
   @@index([service])
   @@index([isActive])
+}
+
+enum UserRole {
+  ADMIN      // Internal team members with full access
+  TESTER     // Penetration testers and security consultants
+  CUSTOMER   // External clients with portal access (default)
+  MANAGER    // Customer managers with elevated customer permissions
+  AUDITOR    // Read-only access to assessments and reports
 }
