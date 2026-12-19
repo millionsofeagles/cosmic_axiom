@@ -11,6 +11,8 @@ import ScopeModal from "../components/ScopeModal";
 import AssistantPanel from "../assistant/AssistantPanel";
 import { assistantStatus } from "../assistant/api";
 import { TABS, engagementKindLabel, profileOf } from "../profiles";
+import ScoreEditor, { ScoreChip } from "../scoring/ScoreEditor";
+import { severityEnumFor } from "../scoring";
 import OperatorLog from "./OperatorLog";
 
 const API = import.meta.env.VITE_SATELLITE_URL;
@@ -539,6 +541,7 @@ function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
         recommendation: f.recommendation || "",
         tags: Array.isArray(f.tags) ? f.tags : [],
         affectedSystems: Array.isArray(f.affectedSystems) ? f.affectedSystems : [],
+        scores: Array.isArray(f.scores) ? f.scores : [],
     });
     const [draft, setDraft] = useState(fromFinding);
     const [editorsOpen, setEditorsOpen] = useState({});
@@ -682,6 +685,30 @@ function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
                                 ? <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{draft.reference}</p>
                                 : <p className="mt-1 text-sm italic text-gray-400 dark:text-gray-500">No reference.</p>}
                         </div>
+                    )}
+                </div>
+
+                <div>
+                    {sectionHead("scores", "Scoring")}
+                    {editorsOpen.scores ? (
+                        <ScoreEditor
+                            scores={draft.scores}
+                            onChange={set("scores")}
+                            onApplySeverity={(label) => { const s = severityEnumFor(label); if (s) set("severity")(s); }}
+                        />
+                    ) : draft.scores.some((e) => e.score !== null && e.score !== undefined) ? (
+                        <div className="space-y-1">
+                            <div className="flex flex-wrap gap-2">
+                                {draft.scores.map((e) => <ScoreChip key={e.system} entry={e} />)}
+                            </div>
+                            {draft.scores.filter((e) => e.vector || e.detail).map((e) => (
+                                <p key={e.system} className="text-xs text-gray-400 dark:text-gray-500">
+                                    <code className="break-all">{e.vector || e.detail}</code>
+                                </p>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm italic text-gray-400 dark:text-gray-500">Not scored.</p>
                     )}
                 </div>
 
