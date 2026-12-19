@@ -46,7 +46,40 @@
             }
           ],
           "createdAt": "2026-09-14T10:00:00.000Z",
-          "updatedAt": "2026-09-14T10:00:00.000Z"
+          "updatedAt": "2026-09-14T10:00:00.000Z",
+          "scores": [
+            {
+              "system": "CVSS_3_1",
+              "label": "CVSS 3.1",
+              "inputs": {
+                "AV": "N",
+                "AC": "L",
+                "PR": "N",
+                "UI": "N",
+                "S": "U",
+                "C": "H",
+                "I": "H",
+                "A": "H"
+              },
+              "computed": 9.8,
+              "score": 9.8,
+              "overridden": false,
+              "severity": "Critical",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+              "detail": null
+            },
+            {
+              "system": "OWASP_RR",
+              "label": "OWASP Risk Rating",
+              "inputs": {},
+              "computed": 6.3,
+              "score": 7.0,
+              "overridden": true,
+              "severity": "High",
+              "vector": null,
+              "detail": "Likelihood 6.1 (HIGH) \u00d7 Impact 6.5 (HIGH)"
+            }
+          ]
         },
         "createdAt": "2026-09-14T10:00:00.000Z",
         "updatedAt": "2026-09-14T10:00:00.000Z"

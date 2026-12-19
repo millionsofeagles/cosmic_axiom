@@ -1,4 +1,6 @@
-import { ArrowLeft, ExternalLink, FileText, ImagePlus, Loader2, Pencil, Plus, Shield, Sparkles, Target } from "lucide-react";
+import { ArrowLeft, Code, ExternalLink, FileText, ImagePlus, Loader2, Pencil, Plus, Save, Shield, Sparkles, Target, Trash2, User, X } from "lucide-react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import ImageManagementModal from "../components/ImageManagementModal";
@@ -9,6 +11,8 @@ import ScopeModal from "../components/ScopeModal";
 import AssistantPanel from "../assistant/AssistantPanel";
 import { assistantStatus } from "../assistant/api";
 import { TABS, engagementKindLabel, profileOf } from "../profiles";
+import ScoreEditor, { ScoreChip } from "../scoring/ScoreEditor";
+import { severityEnumFor } from "../scoring";
 import OperatorLog from "./OperatorLog";
 
 const API = import.meta.env.VITE_SATELLITE_URL;
@@ -216,9 +220,39 @@ async function ensureReport(engagement, report) {
     });
 }
 
-const emptyFinding = { title: "", severity: "MEDIUM", description: "", impact: "", recommendation: "" };
+const emptyFinding = { title: "", severity: "MEDIUM" };
+
+const dangerButton = `${button} bg-red-600 text-white hover:bg-red-700 disabled:opacity-50`;
+const dangerOutline = `${button} border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20`;
+
+/** Asks before a finding is deleted; deletion is not undoable. */
+function ConfirmDeleteFinding({ finding, onCancel, onConfirm, deleting, error }) {
+    if (!finding) return null;
+    return (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50" role="dialog" aria-modal="true" aria-label="Delete finding">
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg w-full max-w-md p-6 space-y-4">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Delete this finding?</h2>
+                <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-xs font-semibold ${SEVERITY_STYLES[finding.severity] || ""}`}>{finding.severity}</span>
+                    <span className="text-sm text-gray-900 dark:text-gray-100">{finding.title}</span>
+                </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                    The finding and its attached evidence will be removed from this engagement's report. This cannot be undone.
+                </p>
+                {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+                <div className="flex justify-end gap-2">
+                    <button onClick={onCancel} className={secondary} disabled={deleting}>Cancel</button>
+                    <button onClick={onConfirm} className={dangerButton} disabled={deleting}>
+                        {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete finding
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
 
 function FindingsTab({ engagement, report, onReportCreated }) {
+    const [searchParams, setSearchParams] = useSearchParams();
     const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
     const [adding, setAdding] = useState(false);
@@ -227,6 +261,9 @@ function FindingsTab({ engagement, report, onReportCreated }) {
     const [error, setError] = useState("");
     const [imagesFor, setImagesFor] = useState(null); // the finding whose images are open
     const [uploading, setUploading] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null); // the section whose finding awaits delete confirmation
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
 
     const loadSections = useCallback(async () => {
         if (!report) { setSections([]); setLoading(false); return; }
@@ -246,16 +283,19 @@ function FindingsTab({ engagement, report, onReportCreated }) {
         .filter((s) => s.type?.toUpperCase() === "FINDING" && s.reportFinding)
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 
+    // Create a blank finding from just a title and severity, then go straight
+    // to its edit page to write it up.
     const addFinding = async (e) => {
         e.preventDefault();
         setSaving(true);
         setError("");
         try {
             const r = await ensureReport(engagement, report);
-            await api("/sections", { method: "POST", body: { reportId: r.id, type: "FINDING", position: sections.length, ...form } });
+            const created = await api("/sections", { method: "POST", body: { reportId: r.id, type: "FINDING", position: sections.length, ...form } });
             setForm(emptyFinding);
             setAdding(false);
             if (!report) await onReportCreated(); else await loadSections();
+            if (created?.id) setSearchParams({ tab: "findings", finding: created.id });
         } catch (err) {
             setError(err.message);
         } finally {
@@ -296,6 +336,56 @@ function FindingsTab({ engagement, report, onReportCreated }) {
 
     const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+    // A finding opened full-page in the tab canvas, picked by ?finding=<sectionId>.
+    const openSection = findings.find((s) => s.id === searchParams.get("finding"));
+    const openFinding = (s) => setSearchParams({ tab: "findings", finding: s.id });
+    const backToList = () => setSearchParams({ tab: "findings" });
+
+    const askDelete = (s) => { setDeleteError(""); setDeleteTarget(s); };
+    const doDelete = async () => {
+        setDeleting(true);
+        setDeleteError("");
+        try {
+            await api(`/sections/${deleteTarget.id}`, { method: "DELETE" });
+            const wasOpen = openSection?.id === deleteTarget.id;
+            setDeleteTarget(null);
+            if (wasOpen) setSearchParams({ tab: "findings" });
+            await loadSections();
+        } catch (err) {
+            setDeleteError(err.message);
+        } finally {
+            setDeleting(false);
+        }
+    };
+    const deleteModal = (
+        <ConfirmDeleteFinding
+            finding={deleteTarget?.reportFinding}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={doDelete}
+            deleting={deleting}
+            error={deleteError}
+        />
+    );
+
+    if (!loading && openSection) {
+        return (
+            <>
+                <FindingDetail key={openSection.id} section={openSection} onBack={backToList} onSaved={loadSections} onManageImages={() => setImagesFor(openSection)} onDelete={() => askDelete(openSection)} />
+                {deleteModal}
+                <ImageManagementModal
+                    isOpen={!!imagesFor}
+                    onClose={() => setImagesFor(null)}
+                    images={imagesFor?.reportFinding?.images || []}
+                    onUpload={onUpload}
+                    onUpdate={onUpdate}
+                    onDelete={onDelete}
+                    reportFindingId={imagesFor?.reportFinding?.id}
+                    uploading={uploading}
+                />
+            </>
+        );
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -309,19 +399,19 @@ function FindingsTab({ engagement, report, onReportCreated }) {
             {adding && (
                 <form onSubmit={addFinding} className={`${card} space-y-3`}>
                     <div className="flex flex-col md:flex-row gap-3">
-                        <input className={`${input} md:flex-[3]`} placeholder="Title" aria-label="Title" value={form.title} onChange={set("title")} required />
+                        <input className={`${input} md:flex-[3]`} placeholder="Finding title" aria-label="Title" value={form.title} onChange={set("title")} autoFocus required />
                         <select className={`${input} md:flex-1`} aria-label="Severity" value={form.severity} onChange={set("severity")}>
                             {["CRITICAL", "HIGH", "MEDIUM", "LOW"].map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
                         </select>
                     </div>
-                    <textarea className={input} rows={3} placeholder="What was found, and how" aria-label="Description" value={form.description} onChange={set("description")} required />
-                    <textarea className={input} rows={2} placeholder="Impact" aria-label="Impact" value={form.impact} onChange={set("impact")} required />
-                    <textarea className={input} rows={2} placeholder="Recommendation" aria-label="Recommendation" value={form.recommendation} onChange={set("recommendation")} required />
-                    {!report && <p className="text-xs text-gray-500">This engagement has no report yet; adding a finding starts one.</p>}
+                    <p className="text-xs text-gray-500">
+                        Creates a blank finding and opens its edit page.
+                        {!report && " This engagement has no report yet; adding a finding starts one."}
+                    </p>
                     {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
                     <div className="flex gap-2 justify-end">
                         <button type="button" onClick={() => setAdding(false)} className={secondary}>Cancel</button>
-                        <button type="submit" disabled={saving} className={primary}>{saving && <Loader2 size={14} className="animate-spin" />} Add finding</button>
+                        <button type="submit" disabled={saving} className={primary}>{saving && <Loader2 size={14} className="animate-spin" />} Create finding</button>
                     </div>
                 </form>
             )}
@@ -339,18 +429,29 @@ function FindingsTab({ engagement, report, onReportCreated }) {
                             <li key={s.id} className={card}>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className={`px-2 py-0.5 rounded text-xs font-semibold ${SEVERITY_STYLES[f.severity] || ""}`}>{f.severity}</span>
-                                    <h3 className="font-medium text-gray-900 dark:text-white flex-1">{f.title}</h3>
-                                    <button onClick={() => setImagesFor(s)} className={secondary}>
-                                        <ImagePlus size={14} /> {images.length ? `Evidence (${images.length})` : "Add screenshots"}
+                                    <h3 className="font-medium flex-1">
+                                        <button onClick={() => openFinding(s)} className="text-left text-gray-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline">
+                                            {f.title}
+                                        </button>
+                                    </h3>
+                                    <button onClick={() => openFinding(s)} className={secondary} aria-label={`Edit ${f.title}`} title="Edit finding">
+                                        <Pencil size={14} />
+                                    </button>
+                                    <button onClick={() => askDelete(s)} className={dangerOutline} aria-label={`Delete ${f.title}`} title="Delete finding">
+                                        <Trash2 size={14} />
                                     </button>
                                 </div>
                                 {f.description && <p className="mt-2 text-sm text-gray-700 dark:text-gray-300 line-clamp-3 whitespace-pre-wrap">{f.description}</p>}
+                                {f.createdBy && (
+                                    <p className="mt-2 inline-flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
+                                        <User size={12} /> Added by {f.createdBy}
+                                    </p>
+                                )}
                                 {images.length > 0 && (
                                     <div className="mt-3 flex gap-2 overflow-x-auto">
                                         {images.map((img) => (
                                             <img key={img.id} src={`data:${img.mimeType};base64,${img.imageData}`} alt={img.title}
-                                                title={img.title} className="h-20 rounded border border-gray-200 dark:border-gray-700 cursor-pointer"
-                                                onClick={() => setImagesFor(s)} />
+                                                title={img.title} className="h-20 rounded border border-gray-200 dark:border-gray-700" />
                                         ))}
                                     </div>
                                 )}
@@ -359,17 +460,325 @@ function FindingsTab({ engagement, report, onReportCreated }) {
                     })}
                 </ul>
             )}
+            {deleteModal}
+        </div>
+    );
+}
 
-            <ImageManagementModal
-                isOpen={!!imagesFor}
-                onClose={() => setImagesFor(null)}
-                images={imagesFor?.reportFinding?.images || []}
-                onUpload={onUpload}
-                onUpdate={onUpdate}
-                onDelete={onDelete}
-                uploading={uploading}
-                reportFindingId={imagesFor?.reportFinding?.id}
+// How finding markdown is rendered: same approach as the assistant panel.
+const findingMd = {
+    p: (props) => <p className="my-2" {...props} />,
+    ul: (props) => <ul className="my-2 ml-5 list-disc space-y-1" {...props} />,
+    ol: (props) => <ol className="my-2 ml-5 list-decimal space-y-1" {...props} />,
+    h1: (props) => <h4 className="mt-3 mb-1 font-semibold" {...props} />,
+    h2: (props) => <h4 className="mt-3 mb-1 font-semibold" {...props} />,
+    h3: (props) => <h4 className="mt-3 mb-1 font-semibold" {...props} />,
+    code: ({ className, ...props }) => (
+        <code className={`${className ?? ""} rounded bg-gray-100 dark:bg-gray-800 px-1 py-0.5 font-mono text-xs`} {...props} />
+    ),
+    pre: (props) => <pre className="my-2 overflow-x-auto rounded-lg bg-gray-100 dark:bg-gray-800 p-3 text-xs" {...props} />,
+    table: (props) => <div className="my-2 overflow-x-auto"><table className="min-w-full text-xs border-collapse" {...props} /></div>,
+    th: (props) => <th className="border border-gray-200 dark:border-gray-700 px-2 py-1 text-left font-semibold" {...props} />,
+    td: (props) => <td className="border border-gray-200 dark:border-gray-700 px-2 py-1 align-top" {...props} />,
+    a: (props) => <a className="text-indigo-600 dark:text-indigo-400 underline" target="_blank" rel="noreferrer" {...props} />,
+};
+
+const MD_FIELDS = [
+    ["description", "Description", "What was found, where, and how it was confirmed."],
+    ["reproductionSteps", "Reproduction steps", "Numbered steps to reproduce, with commands, payloads and expected results."],
+    ["impact", "Impact", "What an attacker gains, and what it costs the business."],
+    ["recommendation", "Recommendation", "How to fix or mitigate, in priority order."],
+];
+
+const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+
+/** Chips with inline add/remove: type, press Enter (or comma) to add. */
+function ChipEditor({ values, onChange, placeholder, chipClass }) {
+    const [text, setText] = useState("");
+    const add = () => {
+        const v = text.trim().replace(/,+$/, "");
+        if (v && !values.includes(v)) onChange([...values, v]);
+        setText("");
+    };
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            {values.map((v) => (
+                <span key={v} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs ${chipClass}`}>
+                    {v}
+                    <button onClick={() => onChange(values.filter((x) => x !== v))} aria-label={`Remove ${v}`}
+                        className="hover:text-red-600 dark:hover:text-red-400"><X size={12} /></button>
+                </span>
+            ))}
+            <input
+                className={`${input} !w-48 text-xs py-1`}
+                placeholder={placeholder}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(); } }}
+                onBlur={add}
             />
+        </div>
+    );
+}
+
+/**
+ * One finding, full-page in the tab canvas, with nav back to the list.
+ * Every field is reviewable as rendered content and editable in place;
+ * markdown fields keep a live preview under the raw editor. Edits stay
+ * local until "Save edits" is pressed.
+ */
+function FindingDetail({ section, onBack, onManageImages, onSaved, onDelete }) {
+    const f = section.reportFinding;
+    const images = Array.isArray(f.images) ? f.images : [];
+
+    const fromFinding = () => ({
+        title: f.title || "",
+        severity: f.severity || "MEDIUM",
+        reference: f.reference || "",
+        description: f.description || "",
+        reproductionSteps: f.reproductionSteps || "",
+        impact: f.impact || "",
+        recommendation: f.recommendation || "",
+        tags: Array.isArray(f.tags) ? f.tags : [],
+        affectedSystems: Array.isArray(f.affectedSystems) ? f.affectedSystems : [],
+        scores: Array.isArray(f.scores) ? f.scores : [],
+    });
+    const [draft, setDraft] = useState(fromFinding);
+    const [editorsOpen, setEditorsOpen] = useState({});
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+
+    const set = (k) => (v) => setDraft((d) => ({ ...d, [k]: v }));
+    const changed = (k) => JSON.stringify(draft[k]) !== JSON.stringify(fromFinding()[k]);
+    const dirty = Object.keys(draft).some(changed);
+    const titleMissing = !draft.title.trim();
+
+    const toggle = (key) => setEditorsOpen((o) => ({ ...o, [key]: !o[key] }));
+
+    const save = async () => {
+        setSaving(true);
+        setError("");
+        try {
+            await api(`/sections/findings/${f.id}`, { method: "PUT", body: { ...draft, title: draft.title.trim() } });
+            await onSaved?.();
+            setEditorsOpen({});
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const discard = () => {
+        setDraft(fromFinding());
+        setEditorsOpen({});
+    };
+
+    const back = () => {
+        if (dirty && !window.confirm("You have unsaved edits. Leave and discard them?")) return;
+        onBack();
+    };
+
+    // A section header: label, "edited" marker, and its open/close edit toggle.
+    const sectionHead = (key, label, editLabel = "Edit") => (
+        <div className="flex items-center justify-between gap-2 mb-1">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                {label}
+                {changed(key) && <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">edited</span>}
+            </h3>
+            <button
+                onClick={() => toggle(key)}
+                className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+            >
+                {editorsOpen[key]
+                    ? <><X size={12} /> Close</>
+                    : <>{editLabel === "Edit markdown" ? <Code size={12} /> : <Pencil size={12} />} {editLabel}</>}
+            </button>
+        </div>
+    );
+
+    const mdBlock = (key, label, hint) => (
+        <div key={key}>
+            {sectionHead(key, label, "Edit markdown")}
+            {editorsOpen[key] && (
+                <textarea
+                    className={`${input} font-mono text-xs mb-2`}
+                    rows={Math.min(16, Math.max(5, draft[key].split("\n").length + 1))}
+                    value={draft[key]}
+                    onChange={(e) => set(key)(e.target.value)}
+                    placeholder={hint}
+                    aria-label={`${label} markdown`}
+                />
+            )}
+            <div className="text-sm text-gray-700 dark:text-gray-300">
+                {draft[key].trim()
+                    ? <Markdown remarkPlugins={[remarkGfm]} components={findingMd}>{draft[key]}</Markdown>
+                    : <p className="italic text-gray-400 dark:text-gray-500">{hint}</p>}
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <button onClick={back} className={secondary}><ArrowLeft size={14} /> Back to findings</button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {dirty && <button onClick={discard} className={secondary} disabled={saving}>Discard changes</button>}
+                    <button onClick={save} className={primary} disabled={!dirty || titleMissing || saving}
+                        title={titleMissing ? "A finding needs a title" : undefined}>
+                        {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save edits
+                    </button>
+                    <button onClick={onManageImages} className={secondary}>
+                        <ImagePlus size={14} /> {images.length ? `Manage evidence (${images.length})` : "Add screenshots"}
+                    </button>
+                    <button onClick={onDelete} className={dangerOutline} title="Delete finding">
+                        <Trash2 size={14} /> Delete
+                    </button>
+                </div>
+            </div>
+
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+            <div className={`${card} space-y-5`}>
+                {/* Title, severity and reference: a heading when reviewing, inputs when editing. */}
+                <div>
+                    {editorsOpen.details ? (
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+                                    Details
+                                    {(changed("title") || changed("severity") || changed("reference")) &&
+                                        <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">edited</span>}
+                                </h3>
+                                <button onClick={() => toggle("details")}
+                                    className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                                    <X size={12} /> Close
+                                </button>
+                            </div>
+                            <div className="flex flex-col md:flex-row gap-3">
+                                <input className={`${input} md:flex-[3] text-lg font-semibold`} value={draft.title}
+                                    onChange={(e) => set("title")(e.target.value)} placeholder="Finding title" aria-label="Title" required />
+                                <select className={`${input} md:flex-1`} value={draft.severity}
+                                    onChange={(e) => set("severity")(e.target.value)} aria-label="Severity">
+                                    {SEVERITIES.map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+                                </select>
+                            </div>
+                            <input className={input} value={draft.reference} onChange={(e) => set("reference")(e.target.value)}
+                                placeholder="Reference (e.g. OWASP A03:2021, MITRE ATT&CK T1558.003, CVE-...)" aria-label="Reference" />
+                            {titleMissing && <p className="text-xs text-red-600 dark:text-red-400">A finding needs a title.</p>}
+                        </div>
+                    ) : (
+                        <div className="group">
+                            <div className="flex flex-wrap items-center gap-3">
+                                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${SEVERITY_STYLES[draft.severity] || ""}`}>{draft.severity}</span>
+                                <h2 className="text-xl font-semibold text-gray-900 dark:text-white flex-1">
+                                    {draft.title || <span className="italic text-gray-400">Untitled finding</span>}
+                                    {(changed("title") || changed("severity") || changed("reference")) &&
+                                        <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">edited</span>}
+                                </h2>
+                                <button onClick={() => toggle("details")}
+                                    className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                                    <Pencil size={12} /> Edit details
+                                </button>
+                            </div>
+                            {draft.reference
+                                ? <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{draft.reference}</p>
+                                : <p className="mt-1 text-sm italic text-gray-400 dark:text-gray-500">No reference.</p>}
+                        </div>
+                    )}
+                </div>
+
+                <div>
+                    {sectionHead("scores", "Scoring")}
+                    {editorsOpen.scores ? (
+                        <ScoreEditor
+                            scores={draft.scores}
+                            onChange={set("scores")}
+                            onApplySeverity={(label) => { const s = severityEnumFor(label); if (s) set("severity")(s); }}
+                        />
+                    ) : draft.scores.some((e) => e.score !== null && e.score !== undefined) ? (
+                        <div className="space-y-1">
+                            <div className="flex flex-wrap gap-2">
+                                {draft.scores.map((e) => <ScoreChip key={e.system} entry={e} />)}
+                            </div>
+                            {draft.scores.filter((e) => e.vector || e.detail).map((e) => (
+                                <p key={e.system} className="text-xs text-gray-400 dark:text-gray-500">
+                                    <code className="break-all">{e.vector || e.detail}</code>
+                                </p>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm italic text-gray-400 dark:text-gray-500">Not scored.</p>
+                    )}
+                </div>
+
+                {MD_FIELDS.map(([key, label, hint]) => mdBlock(key, label, hint))}
+
+                <div>
+                    {sectionHead("affectedSystems", "Affected systems")}
+                    {editorsOpen.affectedSystems ? (
+                        <ChipEditor values={draft.affectedSystems} onChange={set("affectedSystems")}
+                            placeholder="Add a system, Enter"
+                            chipClass="bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200" />
+                    ) : draft.affectedSystems.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {draft.affectedSystems.map((a) => (
+                                <span key={a} className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">{a}</span>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm italic text-gray-400 dark:text-gray-500">No affected systems listed.</p>
+                    )}
+                </div>
+
+                <div>
+                    {sectionHead("tags", "Tags")}
+                    {editorsOpen.tags ? (
+                        <ChipEditor values={draft.tags} onChange={set("tags")}
+                            placeholder="Add a tag, Enter"
+                            chipClass="bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300" />
+                    ) : draft.tags.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {draft.tags.map((t) => (
+                                <span key={t} className="px-2 py-0.5 rounded text-xs bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">#{t}</span>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm italic text-gray-400 dark:text-gray-500">No tags.</p>
+                    )}
+                </div>
+
+                <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Evidence</h3>
+                        <button onClick={onManageImages}
+                            className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400">
+                            <ImagePlus size={12} /> Manage
+                        </button>
+                    </div>
+                    {images.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {images.map((img) => (
+                                <figure key={img.id} className="rounded border border-gray-200 dark:border-gray-700 overflow-hidden">
+                                    <img src={`data:${img.mimeType};base64,${img.imageData}`} alt={img.title} className="w-full" />
+                                    <figcaption className="px-3 py-2 text-xs text-gray-600 dark:text-gray-400">
+                                        <span className="font-medium text-gray-800 dark:text-gray-200">{img.title}</span>
+                                        {img.caption && <> — {img.caption}</>}
+                                    </figcaption>
+                                </figure>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm italic text-gray-400 dark:text-gray-500">No screenshots or evidence attached. Saved immediately, separate from text edits.</p>
+                    )}
+                </div>
+
+                <p className="inline-flex flex-wrap items-center gap-1 text-xs text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-700 pt-3 w-full">
+                    Created {formatDate(f.createdAt)}{f.createdBy && <> by <User size={12} /> <span className="font-medium text-gray-500 dark:text-gray-400">{f.createdBy}</span></>} · Last saved {formatDate(f.updatedAt)}
+                </p>
+            </div>
+
+            <button onClick={back} className={secondary}><ArrowLeft size={14} /> Back to findings</button>
         </div>
     );
 }

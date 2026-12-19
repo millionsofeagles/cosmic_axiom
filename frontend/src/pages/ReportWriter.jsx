@@ -478,6 +478,9 @@ function ReportWriter() {
                     severity: template.severity,
                     recommendation: template.recommendation,
                     impact: template.impact || "",
+                    reproductionSteps: template.reproductionSteps || "",
+                    reference: template.reference || "",
+                    tags: Array.isArray(template.tags) ? template.tags : [],
                     position: sections.length
                 })
             });

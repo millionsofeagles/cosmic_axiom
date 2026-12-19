@@ -10,7 +10,7 @@ const store = new EvidenceStore();
 
 // POST /sections - Create and assign to report
 router.post("/", authenticateRequest, async (req, res) => {
-    const { reportId, type, position, title, description, recommendation, impact, reference, severity, tags, content, affectedSystems } = req.body;
+    const { reportId, type, position, title, description, recommendation, impact, reproductionSteps, reference, severity, tags, content, affectedSystems, scores } = req.body;
 
     console.log("POST /sections request body:", req.body);
 
@@ -22,8 +22,10 @@ router.post("/", authenticateRequest, async (req, res) => {
     try {
         // Handle different section types
         if (type === "finding" || type === "FINDING") {
-            // For findings, create a ReportFinding first
-            if (!title || !description || !recommendation || !impact || !severity) {
+            // For findings, create a ReportFinding first. Only a title and
+            // severity are needed: a finding may start blank and be written
+            // up on its edit page.
+            if (!title || !severity) {
                 return res.status(400).json({ error: "Missing required finding fields" });
             }
 
@@ -48,13 +50,17 @@ router.post("/", authenticateRequest, async (req, res) => {
                 data: {
                     reportId,
                     title,
-                    description,
-                    recommendation,
-                    impact,
+                    description: description || "",
+                    recommendation: recommendation || "",
+                    impact: impact || "",
+                    reproductionSteps,
                     reference,
                     severity,
                     tags,
                     affectedSystems: affectedSystems || [],
+                    scores: scores || [],
+                    // astral's /token/verify answers { valid, payload }; tolerate a flat payload too.
+                    createdBy: req.user?.payload?.username ?? req.user?.username ?? null,
                 },
             });
 
@@ -169,6 +175,8 @@ router.put("/findings/:id", authenticateRequest, async (req, res) => {
         delete updateData.reportId;
         delete updateData.createdAt;
         delete updateData.updatedAt;
+        // Attribution is set at creation and never changes.
+        delete updateData.createdBy;
 
         const updated = await prisma.reportFinding.update({
             where: { id },

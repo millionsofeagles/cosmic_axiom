@@ -209,15 +209,31 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "title", "severity", "description", "impact", "recommendation", "references", "tags", "affectedSystems", "images"],
+        "required": ["id", "title", "severity", "description", "reproductionSteps", "impact", "recommendation", "references", "scores", "tags", "affectedSystems", "images"],
         "properties": {
           "id": { "type": "string" },
           "title": { "type": "string" },
           "severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
           "description": { "$ref": "#/$defs/text" },
+          "reproductionSteps": { "$ref": "#/$defs/text" },
           "impact": { "$ref": "#/$defs/text" },
           "recommendation": { "$ref": "#/$defs/text" },
           "references": { "$ref": "#/$defs/stringList" },
+          "scores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "score", "severity", "vector", "overridden"],
+              "properties": {
+                "label": { "type": "string" },
+                "score": { "type": "number" },
+                "severity": { "type": "string" },
+                "vector": { "oneOf": [{ "type": "null" }, { "type": "string" }] },
+                "overridden": { "type": "boolean" }
+              }
+            }
+          },
           "tags": { "$ref": "#/$defs/stringList" },
           "affectedSystems": { "$ref": "#/$defs/stringList" },
           "images": {

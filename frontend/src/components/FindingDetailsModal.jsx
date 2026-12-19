@@ -130,6 +130,7 @@ function FindingDetailsModal({ isOpen, onClose, findingId }) {
                                         {[
                                             { label: "Title", name: "title", type: "input" },
                                             { label: "Description", name: "description", type: "textarea", rows: 4 },
+                                            { label: "Reproduction Steps", name: "reproductionSteps", type: "textarea", rows: 3 },
                                             { label: "Recommendation", name: "recommendation", type: "textarea", rows: 3 },
                                             { label: "Impact", name: "impact", type: "textarea", rows: 3 },
                                             { label: "Reference", name: "reference", type: "input" }
@@ -200,6 +201,10 @@ function FindingDetailsModal({ isOpen, onClose, findingId }) {
                                         <div>
                                             <h4 className="text-sm font-semibold mb-1 text-gray-500 dark:text-gray-400">Impact</h4>
                                             <p className="whitespace-pre-wrap">{finding?.impact || "—"}</p>
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-semibold mb-1 text-gray-500 dark:text-gray-400">Reproduction Steps</h4>
+                                            <p className="whitespace-pre-wrap">{finding?.reproductionSteps || "—"}</p>
                                         </div>
                                         <div>
                                             <h4 className="text-sm font-semibold mb-1 text-gray-500 dark:text-gray-400">Severity</h4>

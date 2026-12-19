@@ -15,6 +15,7 @@ model FindingTemplate {
   description    String   @db.Text       // Changed
   recommendation String   @db.Text       // Changed
   impact         String   @db.Text       // Add this if not already present
+  reproductionSteps String? @db.Text
   severity       Severity
   reference      String?
   tags           Json     @default("[]")

@@ -170,7 +170,7 @@ const Findings = () => {
             {/* Header */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
                 <div>
-                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Findings Library</h2>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Findings Templates Library</h2>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                         Reusable finding templates ({filteredFindings.length} total). To add screenshots, add the finding to a report and use Manage Images in the Report Writer.
                     </p>

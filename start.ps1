@@ -82,11 +82,11 @@ function Stop-ProcessOnPort {
     
     $connection = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
     if ($connection) {
-        $processId = $connection.OwningProcess | Select-Object -Unique
-        foreach ($pid in $processId) {
+        $processIds = $connection.OwningProcess | Select-Object -Unique
+        foreach ($procId in $processIds) {
             try {
-                Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
-                Write-Host "Killed process on port $Port (PID: $pid)" -ForegroundColor Yellow
+                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+                Write-Host "Killed process on port $Port (PID: $procId)" -ForegroundColor Yellow
             } catch {
                 Write-Host "Could not kill process on port $Port" -ForegroundColor Red
             }
@@ -311,11 +311,8 @@ Write-Host ""
 Write-Host "Access the application at: " -NoNewline
 Write-Host "http://localhost:5173" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "Default credentials:" -ForegroundColor White
-Write-Host "  Admin: " -NoNewline
-Write-Host "admin@cosmic.com / admin123" -ForegroundColor Yellow
-Write-Host "  User:  " -NoNewline
-Write-Host "user@cosmic.com / user123" -ForegroundColor Yellow
+Write-Host "Credentials: accounts are created by 'npm run seed' in services/astral" -ForegroundColor White
+Write-Host "  (see infra/standup.ps1 output; generated passwords are shown once)" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Press " -NoNewline
 Write-Host "Ctrl+C" -ForegroundColor Red -NoNewline

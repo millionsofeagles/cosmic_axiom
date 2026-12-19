@@ -23,7 +23,7 @@ router.get('/', authenticateRequest, async (req, res) => {
 
 // POST /findings — create new finding
 router.post('/', authenticateRequest, async (req, res) => {
-    const { title, description, recommendation, impact, severity, reference, tags } = req.body;
+    const { title, description, recommendation, impact, reproductionSteps, severity, reference, tags } = req.body;
     
     if (!title || !description || !recommendation || !impact || !severity) {
         return res.status(400).json({ error: 'Missing required fields' });
@@ -36,6 +36,7 @@ router.post('/', authenticateRequest, async (req, res) => {
                 description,
                 recommendation,
                 impact,
+                reproductionSteps,
                 severity,
                 reference,
                 tags: tags || [],
@@ -50,7 +51,7 @@ router.post('/', authenticateRequest, async (req, res) => {
 
 // POST /findings/update — update existing finding
 router.post('/update', authenticateRequest, async (req, res) => {
-    const { id, title, description, recommendation, impact, severity, reference, tags } = req.body;
+    const { id, title, description, recommendation, impact, reproductionSteps, severity, reference, tags } = req.body;
 
     if (!id || !title || !description || !recommendation || !impact || !severity) {
         return res.status(400).json({ error: 'Missing required fields' });
@@ -64,6 +65,7 @@ router.post('/update', authenticateRequest, async (req, res) => {
                 description,
                 recommendation,
                 impact,
+                reproductionSteps,
                 severity,
                 reference,
                 tags: tags || [],
