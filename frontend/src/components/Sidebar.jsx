@@ -1,5 +1,7 @@
 import {
-    Book, ChevronLeft, ChevronRight,
+    AlertTriangle,
+    Book, ChevronDown, ChevronLeft, ChevronRight,
+    Crosshair,
     FileText, Handshake,
     LayoutDashboard,
     Moon,
@@ -9,10 +11,14 @@ import {
     Users
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 const Sidebar = () => {
+    const location = useLocation();
     const [collapsed, setCollapsed] = useState(false);
+    const [pentestsOpen, setPentestsOpen] = useState(() => {
+        return ["/engagements", "/findings", "/roe", "/reports"].some(p => location.pathname.startsWith(p));
+    });
     const [isDarkMode, setIsDarkMode] = useState(() =>
         document.documentElement.classList.contains("dark")
     );
@@ -54,30 +60,53 @@ const Sidebar = () => {
                     {!collapsed && <span>Dashboard</span>}
                 </Link>
 
-                <Link to="/reports" className="flex items-center gap-4 hover:text-indigo-500">
-                    <FileText size={20} />
-                    {!collapsed && <span>Reports</span>}
-                </Link>
-
-                <Link to="/roe" className="flex items-center gap-4 hover:text-indigo-500">
-                    <Shield size={20} />
-                    {!collapsed && <span>Rules of Engagement</span>}
-                </Link>
-
-                <Link to="/findings" className="flex items-center gap-4 hover:text-indigo-500">
-                    <Book size={20} />
-                    {!collapsed && <span>Findings</span>}
-                </Link>
-
-                <Link to="/engagements" className="flex items-center gap-4 hover:text-indigo-500">
-                    <Users size={20} />
-                    {!collapsed && <span>Engagements</span>}
-                </Link>
-
                 <Link to="/customers" className="flex items-center gap-4 hover:text-indigo-500">
                     <Handshake size={20} />
                     {!collapsed && <span>Customers</span>}
                 </Link>
+
+                {/* Pentests group */}
+                <div>
+                    <button
+                        onClick={() => setPentestsOpen(!pentestsOpen)}
+                        className="flex items-center gap-4 hover:text-indigo-500 w-full text-left"
+                    >
+                        <Crosshair size={20} />
+                        {!collapsed && (
+                            <>
+                                <span className="flex-1">Pentests</span>
+                                <ChevronDown size={16} className={`transition-transform ${pentestsOpen ? "" : "-rotate-90"}`} />
+                            </>
+                        )}
+                    </button>
+                    {(pentestsOpen || collapsed) && (
+                        <div className={`flex flex-col gap-4 ${collapsed ? "mt-4" : "mt-4 ml-6"}`}>
+                            <Link to="/engagements" className="flex items-center gap-4 hover:text-indigo-500">
+                                <Users size={18} />
+                                {!collapsed && <span>Engagements</span>}
+                            </Link>
+                            <Link to="/roe" className="flex items-center gap-4 hover:text-indigo-500">
+                                <Shield size={18} />
+                                {!collapsed && <span>Rules of Engagement</span>}
+                            </Link>
+                            <Link to="/findings" className="flex items-center gap-4 hover:text-indigo-500">
+                                <Book size={18} />
+                                {!collapsed && <span>Findings</span>}
+                            </Link>
+                            <Link to="/reports" className="flex items-center gap-4 hover:text-indigo-500">
+                                <FileText size={18} />
+                                {!collapsed && <span>Reports</span>}
+                            </Link>
+                        </div>
+                    )}
+                </div>
+
+                <Link to="/incidents" className="flex items-center gap-4 hover:text-indigo-500">
+                    <AlertTriangle size={20} />
+                    {!collapsed && <span>Incidents</span>}
+                </Link>
+
+                <div className="flex-grow" />
 
                 <Link to="/admin" className="flex items-center gap-4 hover:text-indigo-500">
                     <Settings size={20} />

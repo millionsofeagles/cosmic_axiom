@@ -220,8 +220,28 @@ foreach ($db in $MICROSERVICES) {
         Write-Host "  → Seeding $db..." -ForegroundColor Yellow
         
         # Read the SQL file and execute it
-        Get-Content $seedFile -Raw | docker exec -i mysql-cosmic-axiom mysql -h"localhost" -u"$MYSQL_USER" --password="$MYSQL_PASSWORD" "$db" 2>&1 | Out-Null
+        $seedResult = Get-Content $seedFile -Raw | docker exec -i mysql-cosmic-axiom mysql -h"localhost" -u"$MYSQL_USER" --password="$MYSQL_PASSWORD" --force "$db" 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "    ⚠ Seed warnings/errors for $db" -ForegroundColor Yellow
+            Write-Host $seedResult -ForegroundColor Gray
+        }
         
+        Write-Host "    ✓ Seeded successfully" -ForegroundColor Green
+    }
+}
+
+# Seed additional data files into specific databases
+$additionalSeeds = @(
+    @{ File = "seed_files\seed_ir_demo.sql"; Database = "forge"; Label = "IR demo data" }
+)
+
+foreach ($seed in $additionalSeeds) {
+    if (Test-Path $seed.File) {
+        Write-Host "  → Seeding $($seed.Label) into $($seed.Database)..." -ForegroundColor Yellow
+        $seedResult = Get-Content $seed.File -Raw | docker exec -i mysql-cosmic-axiom mysql -h"localhost" -u"$MYSQL_USER" --password="$MYSQL_PASSWORD" --force "$($seed.Database)" 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "    ⚠ Seed warnings/errors for $($seed.Label)" -ForegroundColor Yellow
+        }
         Write-Host "    ✓ Seeded successfully" -ForegroundColor Green
     }
 }
@@ -239,8 +259,8 @@ Write-Host "  1. cd .. (go to project root)" -ForegroundColor Yellow
 Write-Host "  2. .\start.ps1 (start all services)" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Default credentials:" -ForegroundColor White
-Write-Host "  Admin: admin@cosmic.com / admin123" -ForegroundColor Yellow
-Write-Host "  User:  user@cosmic.com / user123" -ForegroundColor Yellow
+Write-Host "  Admin: admin / admin123" -ForegroundColor Yellow
+Write-Host "  User:  acme / admin123 (customer)" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Note: Remember to update the CLAUDE_API_KEY in services\nebula\.env" -ForegroundColor Yellow
 Write-Host "      if you want to use AI features." -ForegroundColor Gray

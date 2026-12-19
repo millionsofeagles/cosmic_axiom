@@ -66,6 +66,7 @@ model Engagement {
 
   scopes       Scope[]
   testingParameters TestingParameters?
+  incident     Incident?
 }
 
 model Scope {
@@ -170,6 +171,7 @@ enum EngagementType {
   PURPLE_TEAM
   VULNERABILITY_ASSESSMENT
   COMPLIANCE_AUDIT
+  INCIDENT_RESPONSE
 }
 
 enum TestingMethodology {
@@ -220,4 +222,300 @@ enum DataClassification {
   CONFIDENTIAL
   RESTRICTED
   TOP_SECRET
+}
+
+// ─── Incident Response Enums ──────────────────────────────────────────
+
+enum IncidentClassification {
+  MALWARE
+  RANSOMWARE
+  PHISHING
+  INSIDER_THREAT
+  DATA_BREACH
+  DDOS
+  APT
+  UNAUTHORIZED_ACCESS
+  SUPPLY_CHAIN
+  CREDENTIAL_COMPROMISE
+  WEB_APPLICATION_ATTACK
+  OTHER
+}
+
+enum IncidentSeverity {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum IncidentPhase {
+  DETECTION
+  TRIAGE
+  CONTAINMENT
+  ERADICATION
+  RECOVERY
+  POST_INCIDENT
+  CLOSED
+}
+
+enum TimelineEventType {
+  INITIAL_ACCESS
+  EXECUTION
+  PERSISTENCE
+  LATERAL_MOVEMENT
+  EXFILTRATION
+  DETECTION
+  CONTAINMENT_ACTION
+  ERADICATION_ACTION
+  RECOVERY_ACTION
+  COMMUNICATION
+  EVIDENCE_COLLECTION
+  OTHER
+}
+
+enum IOCType {
+  IP_ADDRESS
+  DOMAIN
+  URL
+  FILE_HASH_MD5
+  FILE_HASH_SHA1
+  FILE_HASH_SHA256
+  EMAIL_ADDRESS
+  FILENAME
+  REGISTRY_KEY
+  MUTEX
+  USER_AGENT
+  CERTIFICATE
+  OTHER
+}
+
+enum IOCConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum IOCStatus {
+  ACTIVE
+  MITIGATED
+  FALSE_POSITIVE
+}
+
+enum ImpactType {
+  COMPROMISED
+  ACCESSED
+  DATA_EXFILTRATED
+  ENCRYPTED
+  DESTROYED
+  DISRUPTED
+  UNKNOWN
+}
+
+enum ContainmentStatus {
+  NOT_CONTAINED
+  ISOLATED
+  PARTIALLY_CONTAINED
+  FULLY_CONTAINED
+  REINTEGRATED
+}
+
+enum RecoveryStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  RESTORED
+  VERIFIED
+  DECOMMISSIONED
+}
+
+enum ActionType {
+  ISOLATE
+  BLOCK_IP
+  BLOCK_DOMAIN
+  DISABLE_ACCOUNT
+  RESET_CREDENTIALS
+  PATCH
+  RESTORE
+  REBUILD
+  MONITOR
+  NOTIFY
+  FORENSIC_COLLECTION
+  OTHER
+}
+
+enum ActionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  VERIFIED
+  CANCELED
+}
+
+enum ActionPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum EvidenceType {
+  DISK_IMAGE
+  MEMORY_DUMP
+  LOG_FILE
+  NETWORK_CAPTURE
+  MALWARE_SAMPLE
+  SCREENSHOT
+  EMAIL
+  DOCUMENT
+  OTHER
+}
+
+// ─── Incident Response Models ─────────────────────────────────────────
+
+model Incident {
+  id             String    @id @default(uuid())
+  engagement     Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade)
+  engagementId   String    @unique
+
+  classification IncidentClassification @default(OTHER)
+  severity       IncidentSeverity       @default(P3)
+  phase          IncidentPhase          @default(DETECTION)
+  activePhases   Json @default("[\"DETECTION\", \"TRIAGE\", \"CONTAINMENT\", \"ERADICATION\", \"RECOVERY\", \"POST_INCIDENT\", \"CLOSED\"]")
+
+  // Detection
+  detectedAt      DateTime?
+  detectionMethod String?
+  reportedBy      String?
+  initialVector   String?
+  threatActor     String?
+
+  // Impact
+  affectedBusinessUnits Json @default("[]")
+  dataTypesAtRisk       Json @default("[]")
+  estimatedRecords      Int?
+
+  // Regulatory
+  regulatoryNotification Json?
+  notificationDeadline   DateTime?
+
+  // Phase timestamps
+  containedAt   DateTime?
+  eradicatedAt  DateTime?
+  recoveredAt   DateTime?
+  closedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  timelineEvents  TimelineEvent[]
+  indicators      IncidentIOC[]
+  affectedSystems IRAffectedSystem[]
+  responseActions ResponseAction[]
+  evidence        Evidence[]
+}
+
+model TimelineEvent {
+  id         String   @id @default(uuid())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId String
+
+  occurredAt DateTime
+  eventType  TimelineEventType @default(OTHER)
+  title      String
+  description String?  @db.Text
+  source     String?
+  artifacts  Json     @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([incidentId, occurredAt])
+}
+
+model IncidentIOC {
+  id         String   @id @default(uuid())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId String
+
+  type        IOCType
+  value       String
+  description String?  @db.Text
+  source      String?
+  confidence  IOCConfidence @default(MEDIUM)
+  status      IOCStatus     @default(ACTIVE)
+
+  mitreTactic    String?
+  mitreTechnique String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([incidentId])
+  @@index([type, value])
+}
+
+model IRAffectedSystem {
+  id         String   @id @default(uuid())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId String
+
+  identifier        String
+  systemType        String?
+  impactType        ImpactType        @default(UNKNOWN)
+  containmentStatus ContainmentStatus @default(NOT_CONTAINED)
+  recoveryStatus    RecoveryStatus    @default(NOT_STARTED)
+
+  evidenceCollected Boolean @default(false)
+  forensicImage     Boolean @default(false)
+  notes             String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([incidentId])
+}
+
+model ResponseAction {
+  id         String   @id @default(uuid())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId String
+
+  actionType  ActionType
+  title       String
+  description String?  @db.Text
+  target      String?
+  assignedTo  String?
+
+  status      ActionStatus   @default(PLANNED)
+  priority    ActionPriority @default(MEDIUM)
+
+  completedAt DateTime?
+  verifiedAt  DateTime?
+  notes       String?  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([incidentId])
+  @@index([status])
+}
+
+model Evidence {
+  id         String   @id @default(uuid())
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId String
+
+  type            EvidenceType
+  name            String
+  description     String?  @db.Text
+  collectedAt     DateTime?
+  collectedBy     String?
+  storageLocation String?
+  hash            String?
+  chainOfCustody  Json    @default("[]")
+  notes           String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([incidentId])
 }

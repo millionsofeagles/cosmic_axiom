@@ -18,6 +18,7 @@ function Engagements() {
     const [customers, setCustomers] = useState([]);
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
+    const [typeFilter, setTypeFilter] = useState("");
     const [sortKey, setSortKey] = useState("startDate");
     const [sortOrder, setSortOrder] = useState("desc");
     const [currentPage, setCurrentPage] = useState(1);
@@ -235,7 +236,8 @@ function Engagements() {
                 e.name.toLowerCase().includes(search.toLowerCase()) ||
                 e.customer?.toLowerCase().includes(search.toLowerCase());
             const matchesStatus = statusFilter === "" || e.status === statusFilter;
-            return matchesSearch && matchesStatus;
+            const matchesType = typeFilter === "" || e.type === typeFilter;
+            return matchesSearch && matchesStatus && matchesType;
         })
         .sort((a, b) => {
             const aVal = a[sortKey];
@@ -258,6 +260,7 @@ function Engagements() {
     const clearFilters = () => {
         setSearch("");
         setStatusFilter("");
+        setTypeFilter("");
         setSortKey("startDate");
         setSortOrder("desc");
         setCurrentPage(1);
@@ -358,6 +361,18 @@ function Engagements() {
                             <option value="COMPLETED">Completed</option>
                             <option value="CANCELED">Canceled</option>
                         </select>
+                        <select
+                            value={typeFilter}
+                            onChange={(e) => setTypeFilter(e.target.value)}
+                            className="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-indigo-500"
+                        >
+                            <option value="">All Types</option>
+                            <option value="NETWORK_PENTEST">Network Pentest</option>
+                            <option value="WEB_APP_PENTEST">Web App Pentest</option>
+                            <option value="INCIDENT_RESPONSE">Incident Response</option>
+                            <option value="RED_TEAM">Red Team</option>
+                            <option value="VULNERABILITY_ASSESSMENT">Vuln Assessment</option>
+                        </select>
                         <button
                             onClick={clearFilters}
                             className="flex items-center gap-2 px-3 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg transition-colors"
@@ -401,7 +416,13 @@ function Engagements() {
                             {paginatedEngagements.map((engagement) => (
                             <tr key={engagement.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                                 <td className="px-6 py-4">
-                                    <div className="font-medium text-gray-900 dark:text-gray-100">{engagement.name}</div>
+                                    {engagement.type === "INCIDENT_RESPONSE" ? (
+                                        <Link to={`/incidents/${engagement.id}`} className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                                            {engagement.name}
+                                        </Link>
+                                    ) : (
+                                        <div className="font-medium text-gray-900 dark:text-gray-100">{engagement.name}</div>
+                                    )}
                                     {engagement.description && (
                                         <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">{engagement.description}</div>
                                     )}
@@ -413,21 +434,35 @@ function Engagements() {
                                     {engagement.type?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) || 'Network Pentest'}
                                 </td>
                                 <td className="px-6 py-4">
-                                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                                        engagement.status === "ACTIVE"
-                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300"
-                                            : engagement.status === "COMPLETED"
-                                                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                                                : engagement.status === "CANCELED"
-                                                    ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                                                    : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-                                    }`}>
-                                        {engagement.status === "PLANNED" ? "Planned" :
-                                         engagement.status === "ACTIVE" ? "Active" :
-                                         engagement.status === "COMPLETED" ? "Completed" :
-                                         engagement.status === "CANCELED" ? "Canceled" :
-                                         engagement.status}
-                                    </span>
+                                    {engagement.type === "INCIDENT_RESPONSE" && engagement.incident ? (
+                                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                            engagement.incident.phase === "DETECTION" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300" :
+                                            engagement.incident.phase === "TRIAGE" ? "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300" :
+                                            engagement.incident.phase === "CONTAINMENT" ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300" :
+                                            engagement.incident.phase === "ERADICATION" ? "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300" :
+                                            engagement.incident.phase === "RECOVERY" ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300" :
+                                            engagement.incident.phase === "POST_INCIDENT" ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300" :
+                                            "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+                                        }`}>
+                                            {engagement.incident.phase?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                        </span>
+                                    ) : (
+                                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                            engagement.status === "ACTIVE"
+                                                ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-300"
+                                                : engagement.status === "COMPLETED"
+                                                    ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
+                                                    : engagement.status === "CANCELED"
+                                                        ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
+                                                        : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
+                                        }`}>
+                                            {engagement.status === "PLANNED" ? "Planned" :
+                                             engagement.status === "ACTIVE" ? "Active" :
+                                             engagement.status === "COMPLETED" ? "Completed" :
+                                             engagement.status === "CANCELED" ? "Canceled" :
+                                             engagement.status}
+                                        </span>
+                                    )}
                                 </td>
                                 <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                                     {engagement.startDate ? new Date(engagement.startDate).toLocaleDateString() : "-"}

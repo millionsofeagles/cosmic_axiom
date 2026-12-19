@@ -168,6 +168,20 @@ for DB in "${MICROSERVICES[@]}"; do
   fi
 done
 
+# Seed additional data files into specific databases
+ADDITIONAL_SEEDS=(
+  "seed_files/seed_ir_demo.sql:forge:IR demo data"
+)
+
+for ENTRY in "${ADDITIONAL_SEEDS[@]}"; do
+  IFS=':' read -r SEED_FILE SEED_DB SEED_LABEL <<< "$ENTRY"
+  if [ -f "$SEED_FILE" ]; then
+    echo -e "  ${YELLOW}→${RESET} Seeding ${BOLD}$SEED_LABEL${RESET} into ${BOLD}$SEED_DB${RESET}..."
+    mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --password="$MYSQL_PASSWORD" "$SEED_DB" < "$SEED_FILE" 2>/dev/null
+    echo -e "    ${GREEN}✓${RESET} Seeded successfully"
+  fi
+done
+
 echo -e "${GREEN}✓ All databases seeded${RESET}\n"
 
 # Final summary
@@ -180,8 +194,8 @@ echo -e "  1. ${YELLOW}cd ..${RESET} (go to project root)"
 echo -e "  2. ${YELLOW}./start.sh${RESET} (start all services)"
 echo ""
 echo -e "${BOLD}Default credentials:${RESET}"
-echo -e "  Admin: ${YELLOW}admin@cosmic.com${RESET} / ${YELLOW}admin123${RESET}"
-echo -e "  User:  ${YELLOW}user@cosmic.com${RESET} / ${YELLOW}user123${RESET}"
+echo -e "  Admin: ${YELLOW}admin${RESET} / ${YELLOW}admin123${RESET}"
+echo -e "  User:  ${YELLOW}acme${RESET} / ${YELLOW}admin123${RESET} (customer)"
 echo ""
 echo -e "${BOLD}${YELLOW}Note:${RESET} Remember to update the ${YELLOW}CLAUDE_API_KEY${RESET} in ${YELLOW}services/nebula/.env${RESET}"
 echo -e "      if you want to use AI features."

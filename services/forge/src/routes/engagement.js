@@ -14,6 +14,14 @@ router.get("/", authenticateRequest, async (req, res) => {
                     select: { id: true, name: true },
                 },
                 testingParameters: true,
+                incident: {
+                    select: {
+                        id: true,
+                        classification: true,
+                        severity: true,
+                        phase: true,
+                    },
+                },
             },
             orderBy: { createdAt: "desc" },
         });
@@ -31,6 +39,7 @@ router.get("/", authenticateRequest, async (req, res) => {
                 methodology: e.methodology,
                 riskTolerance: e.riskTolerance,
                 complianceFrameworks: e.complianceFrameworks,
+                incident: e.incident || null,
             }))
         );
     } catch (err) {
@@ -48,8 +57,8 @@ router.get("/:id", authenticateRequest, async (req, res) => {
             where: { id },
             include: {
                 customer: {
-                    select: { 
-                        id: true, 
+                    select: {
+                        id: true,
                         name: true,
                         contacts: {
                             where: { isPrimary: true },
@@ -59,6 +68,15 @@ router.get("/:id", authenticateRequest, async (req, res) => {
                 },
                 testingParameters: true,
                 scopes: true,
+                incident: {
+                    include: {
+                        timelineEvents: { orderBy: { occurredAt: "asc" } },
+                        indicators: { orderBy: { createdAt: "desc" } },
+                        affectedSystems: { orderBy: { createdAt: "desc" } },
+                        responseActions: { orderBy: [{ priority: "asc" }, { createdAt: "desc" }] },
+                        evidence: { orderBy: { createdAt: "desc" } },
+                    },
+                },
             },
         });
 
@@ -102,6 +120,7 @@ router.get("/:id", authenticateRequest, async (req, res) => {
             maxConcurrentTesters: engagement.maxConcurrentTesters,
             testingParameters: engagement.testingParameters,
             scopes: engagement.scopes,
+            incident: engagement.incident || null,
         });
     } catch (err) {
         console.error("Failed to fetch engagement:", err.message);
@@ -111,16 +130,19 @@ router.get("/:id", authenticateRequest, async (req, res) => {
 
 // POST /engagement - Create a new engagement
 router.post("/", authenticateRequest, async (req, res) => {
-    const { 
+    const {
         name, description, customerId, status, startDate, endDate,
         type, methodology, complianceFrameworks, riskTolerance,
         businessCriticalHours, criticalSystems, previousEngagements,
-        budgetHours, maxConcurrentTesters, testingParameters
+        budgetHours, maxConcurrentTesters, testingParameters, incident
     } = req.body;
 
     if (!name || !customerId) {
         return res.status(400).json({ error: "Missing required fields" });
     }
+
+    // Default status to ACTIVE for IR engagements
+    const effectiveStatus = status || (type === "INCIDENT_RESPONSE" ? "ACTIVE" : "PLANNED");
 
     try {
         const newEngagement = await prisma.engagement.create({
@@ -128,7 +150,7 @@ router.post("/", authenticateRequest, async (req, res) => {
                 name,
                 description,
                 customerId,
-                status: status || "PLANNED",
+                status: effectiveStatus,
                 startDate: startDate ? new Date(startDate) : undefined,
                 endDate: endDate ? new Date(endDate) : undefined,
                 type: type || "NETWORK_PENTEST",
@@ -143,12 +165,28 @@ router.post("/", authenticateRequest, async (req, res) => {
                 testingParameters: testingParameters ? {
                     create: testingParameters
                 } : undefined,
+                incident: incident ? {
+                    create: {
+                        classification: incident.classification || "OTHER",
+                        severity: incident.severity || "P3",
+                        phase: incident.phase || "DETECTION",
+                        activePhases: incident.activePhases || ["DETECTION", "TRIAGE", "CONTAINMENT", "ERADICATION", "RECOVERY", "POST_INCIDENT", "CLOSED"],
+                        detectedAt: incident.detectedAt ? new Date(incident.detectedAt) : null,
+                        detectionMethod: incident.detectionMethod || null,
+                        reportedBy: incident.reportedBy || null,
+                        initialVector: incident.initialVector || null,
+                        threatActor: incident.threatActor || null,
+                        affectedBusinessUnits: incident.affectedBusinessUnits || [],
+                        dataTypesAtRisk: incident.dataTypesAtRisk || [],
+                    }
+                } : undefined,
             },
             include: {
                 customer: {
                     select: { id: true, name: true },
                 },
                 testingParameters: true,
+                incident: true,
             },
         });
 
@@ -172,6 +210,7 @@ router.post("/", authenticateRequest, async (req, res) => {
             budgetHours: newEngagement.budgetHours,
             maxConcurrentTesters: newEngagement.maxConcurrentTesters,
             testingParameters: newEngagement.testingParameters,
+            incident: newEngagement.incident || null,
         });
     } catch (err) {
         console.error("Failed to create engagement:", err.message);

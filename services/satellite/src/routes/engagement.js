@@ -104,14 +104,29 @@ router.get("/:id", authenticateRequest, async (req, res) => {
             });
             scopes = scopesResponse.data;
         } catch (scopeErr) {
-            // If scopes don't exist or error, continue without them
             console.warn(`Could not fetch scopes for engagement ${req.params.id}:`, scopeErr.message);
+        }
+
+        // For IR engagements, fetch incident data if not already included
+        let incident = engagement.incident || null;
+        if (engagement.type === "INCIDENT_RESPONSE" && !incident) {
+            try {
+                const incidentResponse = await axios.get(`${FORGE_URL}/incident/${req.params.id}`, {
+                    headers: { Authorization: req.headers.authorization },
+                });
+                incident = incidentResponse.data;
+            } catch (incidentErr) {
+                if (incidentErr.response?.status !== 404) {
+                    console.warn(`Could not fetch incident for engagement ${req.params.id}:`, incidentErr.message);
+                }
+            }
         }
 
         // Return enriched engagement data
         res.json({
             ...engagement,
-            scopes
+            scopes,
+            incident,
         });
     } catch (err) {
         console.error(`GET /engagement/${req.params.id} failed:`, err.message);

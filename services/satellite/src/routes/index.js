@@ -15,6 +15,12 @@ import imagesRoutes from './images.js';
 import aiRoutes from './ai.js';
 import roeRoutes from './roe.js';
 import testingParametersRoutes from './testing-parameters.js';
+import incidentRoutes from './incident.js';
+import timelineRoutes from './timeline.js';
+import iocRoutes from './ioc.js';
+import affectedSystemRoutes from './affected-system.js';
+import responseActionRoutes from './response-action.js';
+import evidenceRoutes from './evidence.js';
 
 
 const router = Router();
@@ -35,7 +41,11 @@ router.use('/images', imagesRoutes);
 router.use('/ai', aiRoutes);
 router.use('/roe', roeRoutes);
 router.use('/testing-parameters', testingParametersRoutes);
-
-
+router.use('/incident', incidentRoutes);
+router.use('/timeline', timelineRoutes);
+router.use('/ioc', iocRoutes);
+router.use('/affected-system', affectedSystemRoutes);
+router.use('/response-action', responseActionRoutes);
+router.use('/evidence', evidenceRoutes);
 
 export default router;
