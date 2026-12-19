@@ -193,7 +193,7 @@ export default function QaTab({ engagement, report }) {
                                                         ) : (
                                                             <ul className="mt-1 space-y-1">
                                                                 {cat.issues.map((issue, i) => {
-                                                                    const isSelected = selected?.findingId === f.id && selected?.category === key && selected?.issue === issue;
+                                                                    const isSelected = selected?.findingId === f.id && selected?.issue === issue;
                                                                     return (
                                                                         <li key={i}>
                                                                             <button
