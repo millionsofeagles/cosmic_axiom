@@ -6,6 +6,7 @@ const NewFindingModal = ({ isOpen, onClose, onSave, initialData = null }) => {
         severity: "MEDIUM",
         reference: "",
         description: "",
+        reproductionSteps: "",
         impact: "",
         recommendation: "",
         tags: ""
@@ -19,6 +20,7 @@ const NewFindingModal = ({ isOpen, onClose, onSave, initialData = null }) => {
                 severity: initialData.severity || "MEDIUM",
                 reference: initialData.reference || "",
                 description: initialData.description || "",
+                reproductionSteps: initialData.reproductionSteps || "",
                 impact: initialData.impact || "",
                 recommendation: initialData.recommendation || "",
                 // Stored as a list; the field edits it as comma-separated text.
@@ -58,6 +60,7 @@ const NewFindingModal = ({ isOpen, onClose, onSave, initialData = null }) => {
             severity: "MEDIUM",
             reference: "",
             description: "",
+            reproductionSteps: "",
             impact: "",
             recommendation: "",
             tags: ""
@@ -118,6 +121,18 @@ const NewFindingModal = ({ isOpen, onClose, onSave, initialData = null }) => {
                             required
                             className="w-full p-2 rounded bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white"
                             rows="3"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-gray-700 dark:text-gray-300 mb-2">Reproduction Steps</label>
+                        <textarea
+                            name="reproductionSteps"
+                            value={formData.reproductionSteps}
+                            onChange={handleChange}
+                            className="w-full p-2 rounded bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white"
+                            rows="3"
+                            placeholder="Numbered steps to reproduce, with commands and expected results (markdown)"
                         />
                     </div>
 
