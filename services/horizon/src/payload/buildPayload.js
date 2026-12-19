@@ -155,6 +155,7 @@ function buildFinding(finding, at, assets) {
         title: text(finding.title) ?? "",
         severity,
         description: prose(finding.description),
+        reproductionSteps: prose(finding.reproductionSteps),
         impact: prose(finding.impact),
         recommendation: prose(finding.recommendation),
         references: text(finding.reference) ? [finding.reference.trim()] : [],

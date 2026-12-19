@@ -230,6 +230,7 @@
     list(..f.affectedSystems.map(raw))
   })
   field([Description], prose(f.description, depth: 3))
+  field([Reproduction steps], prose(f.reproductionSteps, depth: 3))
   field([Impact], prose(f.impact, depth: 3))
   for img in f.images {
     figure(

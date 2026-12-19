@@ -134,6 +134,7 @@
           ]
         }
       ],
+      "reproductionSteps": null,
       "impact": [
         {
           "type": "paragraph",

@@ -209,12 +209,13 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "title", "severity", "description", "impact", "recommendation", "references", "tags", "affectedSystems", "images"],
+        "required": ["id", "title", "severity", "description", "reproductionSteps", "impact", "recommendation", "references", "tags", "affectedSystems", "images"],
         "properties": {
           "id": { "type": "string" },
           "title": { "type": "string" },
           "severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
           "description": { "$ref": "#/$defs/text" },
+          "reproductionSteps": { "$ref": "#/$defs/text" },
           "impact": { "$ref": "#/$defs/text" },
           "recommendation": { "$ref": "#/$defs/text" },
           "references": { "$ref": "#/$defs/stringList" },

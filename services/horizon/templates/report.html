@@ -576,7 +576,14 @@
           <h4 class="font-semibold text-base mb-2 text-gray-800">Description</h4>
           <p class="text-gray-700 leading-relaxed">{{reportFinding.description}}</p>
         </div>
-        
+
+        {{#if reportFinding.reproductionSteps}}
+        <div class="mb-6 finding-section">
+          <h4 class="font-semibold text-base mb-2 text-gray-800">Reproduction Steps</h4>
+          <p class="text-gray-700 leading-relaxed" style="white-space: pre-wrap;">{{reportFinding.reproductionSteps}}</p>
+        </div>
+        {{/if}}
+
         {{#if reportFinding.impact}}
         <div class="mb-6 finding-section">
           <h4 class="font-semibold text-base mb-2 text-gray-800">Impact</h4>
