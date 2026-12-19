@@ -16,6 +16,7 @@ import scopeRoutes from './scope.js';
 import imagesRoutes from './images.js';
 import aiRoutes from './ai.js';
 import roeRoutes from './roe.js';
+import settingsRoutes from './settings.js';
 import testingParametersRoutes from './testing-parameters.js';
 
 
@@ -38,6 +39,7 @@ router.use('/scope', scopeRoutes);
 router.use('/images', imagesRoutes);
 router.use('/ai', aiRoutes);
 router.use('/roe', roeRoutes);
+router.use('/settings', settingsRoutes);
 router.use('/testing-parameters', testingParametersRoutes);
 
 

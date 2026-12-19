@@ -11,6 +11,35 @@ const SINGULARITY_URL = process.env.SINGULARITY_URL;
 const FORGE_URL = process.env.FORGE_URL;
 const LIBRARY_URL = process.env.LIBRARY_URL;
 
+// GET /ai/qa/status - Whether finding quality review can run, for gating the UI
+router.get("/qa/status", authenticateRequest, async (req, res) => {
+    try {
+        const response = await axios.get(`${NEBULA_URL}/ai/qa/status`, {
+            headers: { Authorization: req.headers.authorization },
+        });
+        res.json(response.data);
+    } catch (error) {
+        // An older nebula without QA answers 404: report it as off.
+        if (error.response?.status === 404) return res.json({ enabled: false, model: null });
+        res.status(error.response?.status || 502).json({ error: "The QA service is unavailable" });
+    }
+});
+
+// POST /ai/qa/finding - Run the AI quality review on one finding
+router.post("/qa/finding", authenticateRequest, async (req, res) => {
+    try {
+        const response = await axios.post(`${NEBULA_URL}/ai/qa/finding`, req.body, {
+            headers: { Authorization: req.headers.authorization },
+            // Analysis of a long finding can take a while.
+            timeout: 180000,
+        });
+        res.json(response.data);
+    } catch (error) {
+        console.error("POST /ai/qa/finding failed:", error.message);
+        res.status(error.response?.status || 502).json(error.response?.data || { error: "The QA service is unavailable" });
+    }
+});
+
 // POST /ai/generate/:reportId - Generate AI content for a report section
 router.post("/generate/:reportId", authenticateRequest, async (req, res) => {
     const { reportId } = req.params;
