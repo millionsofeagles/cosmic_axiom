@@ -71,7 +71,7 @@ const Sidebar = () => {
 
                 <NavLink to="/findings" className={navClass}>
                     <Book size={20} />
-                    {!collapsed && <span>Findings</span>}
+                    {!collapsed && <span>Findings Templates Library</span>}
                 </NavLink>
 
                 <NavLink to="/engagements" className={navClass}>
