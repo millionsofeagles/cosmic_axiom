@@ -159,6 +159,16 @@ function buildFinding(finding, at, assets) {
         impact: prose(finding.impact),
         recommendation: prose(finding.recommendation),
         references: text(finding.reference) ? [finding.reference.trim()] : [],
+        scores: list(finding.scores)
+            .filter(isObject)
+            .filter((s) => Number.isFinite(Number(s.score)))
+            .map((s) => ({
+                label: text(s.label) ?? String(s.system ?? ""),
+                score: Number(s.score),
+                severity: text(s.severity) ?? "",
+                vector: text(s.vector),
+                overridden: Boolean(s.overridden),
+            })),
         tags: strings(finding.tags),
         affectedSystems: strings(finding.affectedSystems),
         images: list(finding.images).filter(isObject).map((image, i) => buildImage(image, id, `${at}.images[${i}]`, assets)),

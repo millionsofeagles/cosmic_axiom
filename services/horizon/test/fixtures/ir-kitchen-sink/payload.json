@@ -191,6 +191,22 @@
       "references": [
         "https://attack.mitre.org/techniques/T1557/"
       ],
+      "scores": [
+        {
+          "label": "CVSS 3.1",
+          "score": 9.8,
+          "severity": "Critical",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "overridden": false
+        },
+        {
+          "label": "OWASP Risk Rating",
+          "score": 7,
+          "severity": "High",
+          "vector": null,
+          "overridden": true
+        }
+      ],
       "tags": [
         "BEC",
         "AiTM"

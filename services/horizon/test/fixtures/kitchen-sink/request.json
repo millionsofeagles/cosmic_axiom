@@ -58,7 +58,40 @@
           ],
           "images": [],
           "createdAt": "2026-02-02T10:00:00.000Z",
-          "updatedAt": "2026-02-02T10:00:00.000Z"
+          "updatedAt": "2026-02-02T10:00:00.000Z",
+          "scores": [
+            {
+              "system": "CVSS_3_1",
+              "label": "CVSS 3.1",
+              "inputs": {
+                "AV": "N",
+                "AC": "L",
+                "PR": "N",
+                "UI": "N",
+                "S": "U",
+                "C": "H",
+                "I": "H",
+                "A": "H"
+              },
+              "computed": 9.8,
+              "score": 9.8,
+              "overridden": false,
+              "severity": "Critical",
+              "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+              "detail": null
+            },
+            {
+              "system": "OWASP_RR",
+              "label": "OWASP Risk Rating",
+              "inputs": {},
+              "computed": 6.3,
+              "score": 7.0,
+              "overridden": true,
+              "severity": "High",
+              "vector": null,
+              "detail": "Likelihood 6.1 (HIGH) \u00d7 Impact 6.5 (HIGH)"
+            }
+          ]
         },
         "createdAt": "2026-02-02T16:00:00.000Z",
         "updatedAt": "2026-02-02T16:00:00.000Z"
@@ -100,7 +133,7 @@
         "reportFinding": {
           "id": "f0000000-0000-4000-8000-000000000003",
           "reportId": "5d0c7a52-3f4e-4b8e-9a61-00000000ks01",
-          "title": "Weak TLS configuration — Ünïcödé 测试 ✓",
+          "title": "Weak TLS configuration \u2014 \u00dcn\u00efc\u00f6d\u00e9 \u6d4b\u8bd5 \u2713",
           "severity": "MEDIUM",
           "description": "TLS 1.0 and 1.1 are enabled.",
           "impact": "Downgrade attacks.",

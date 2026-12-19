@@ -336,6 +336,7 @@
       "references": [
         "https://owasp.org/Top10/A03_2021-Injection/"
       ],
+      "scores": [],
       "tags": [
         "injection",
         "OWASP A03"
@@ -398,6 +399,22 @@
         }
       ],
       "references": [],
+      "scores": [
+        {
+          "label": "CVSS 3.1",
+          "score": 9.8,
+          "severity": "Critical",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+          "overridden": false
+        },
+        {
+          "label": "OWASP Risk Rating",
+          "score": 7,
+          "severity": "High",
+          "vector": null,
+          "overridden": true
+        }
+      ],
       "tags": [
         "xss",
         "OWASP A03"
@@ -446,6 +463,7 @@
         }
       ],
       "references": [],
+      "scores": [],
       "tags": [],
       "affectedSystems": [
         "mail.example.com:443"
@@ -499,6 +517,7 @@
         }
       ],
       "references": [],
+      "scores": [],
       "tags": [],
       "affectedSystems": [],
       "images": []

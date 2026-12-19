@@ -570,6 +570,16 @@
             <span class="text-sm font-mono">{{reportFinding.cveId}}</span>
           </div>
           {{/if}}
+
+          {{#if reportFinding.scores.length}}
+          <div class="mb-4">
+            {{#each reportFinding.scores}}
+            <div class="text-sm text-gray-700">
+              <span class="font-semibold">{{label}}:</span> {{score}} ({{severity}}){{#if overridden}} — overridden{{/if}}{{#if vector}} <span class="font-mono text-xs text-gray-500">{{vector}}</span>{{/if}}
+            </div>
+            {{/each}}
+          </div>
+          {{/if}}
         </div>
         
         <div class="mb-6 finding-section">

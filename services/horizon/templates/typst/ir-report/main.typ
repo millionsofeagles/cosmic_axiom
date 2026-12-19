@@ -242,6 +242,15 @@
       box(stroke: 0.5pt + luma(150), inset: (x: 4pt, y: 2pt), radius: 2pt, text(size: 8pt, tag))
     }
   })
+  field([Risk scores], if f.scores.len() > 0 {
+    for s in f.scores {
+      strong(s.label)
+      [: #s.score (#s.severity)]
+      if s.overridden { text(size: 8pt, fill: luma(120))[ — overridden] }
+      if s.vector != none { h(6pt); text(size: 8pt, raw(s.vector)) }
+      linebreak()
+    }
+  })
   field([Affected systems], if f.affectedSystems.len() > 0 {
     list(..f.affectedSystems.map(raw))
   })
