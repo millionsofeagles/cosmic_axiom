@@ -152,7 +152,7 @@ router.get("/:reportId", authenticateRequest, async (req, res) => {
             orderBy: { createdAt: "desc" },
             include: {
                 reportFinding: {
-                    include: FINDING_IMAGES_INCLUDE
+                    include: { ...FINDING_IMAGES_INCLUDE, qaResult: true }
                 },
             }
         });
@@ -177,6 +177,11 @@ router.put("/findings/:id", authenticateRequest, async (req, res) => {
         delete updateData.updatedAt;
         // Attribution is set at creation and never changes.
         delete updateData.createdBy;
+        // Relations: loaded findings carry these, but they update elsewhere.
+        delete updateData.qaResult;
+        delete updateData.images;
+        delete updateData.evidence;
+        delete updateData.sections;
 
         const updated = await prisma.reportFinding.update({
             where: { id },
@@ -187,6 +192,36 @@ router.put("/findings/:id", authenticateRequest, async (req, res) => {
     } catch (err) {
         console.error("Failed to update finding:", err);
         res.status(500).json({ error: "Failed to update finding" });
+    }
+});
+
+// PUT /findings/:id/qa - Store the latest AI quality-review result for a
+// finding. Re-running a scan overwrites the previous result.
+router.put("/findings/:id/qa", authenticateRequest, async (req, res) => {
+    const { id } = req.params;
+    const { overallScore, result, model } = req.body;
+
+    const score = Number(overallScore);
+    if (!Number.isFinite(score) || score < 0 || score > 100 || typeof result !== "object" || result === null) {
+        return res.status(400).json({ error: "overallScore (0-100) and result are required" });
+    }
+
+    try {
+        const data = {
+            overallScore: Math.round(score),
+            result,
+            model: typeof model === "string" ? model : null,
+            analyzedAt: new Date(),
+        };
+        const saved = await prisma.findingQaResult.upsert({
+            where: { reportFindingId: id },
+            create: { reportFindingId: id, ...data },
+            update: data,
+        });
+        res.json(saved);
+    } catch (err) {
+        console.error("Failed to save QA result:", err);
+        res.status(500).json({ error: "Failed to save QA result" });
     }
 });
 

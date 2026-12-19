@@ -17,7 +17,7 @@ export const generateContent = async ({ prompt, sectionType, reportData, engagem
         
         // Generate content using Claude
         const response = await anthropic.messages.create({
-            model: process.env.AI_MODEL || 'claude-3-5-sonnet-20241022',
+            model: process.env.AI_MODEL || 'claude-sonnet-5-5',
             max_tokens: parseInt(process.env.AI_MAX_TOKENS) || 2000,
             system: systemPrompt,
             messages: [
@@ -29,7 +29,8 @@ export const generateContent = async ({ prompt, sectionType, reportData, engagem
         });
 
         return {
-            content: response.content[0].text,
+            // The reply can lead with non-text blocks; take every text block.
+            content: response.content.filter((b) => b.type === 'text').map((b) => b.text).join(''),
             tokensUsed: response.usage.input_tokens + response.usage.output_tokens,
             model: response.model
         };

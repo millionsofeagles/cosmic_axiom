@@ -16,13 +16,13 @@ export const PROFILES = {
         // refine this profile only.
         usesTestingType: true,
         // The engagement home page's tabs, in order (keys from TABS).
-        tabs: ["overview", "scope", "findings", "log", "roe", "report"],
+        tabs: ["overview", "scope", "findings", "qa", "log", "roe", "report"],
     },
     INCIDENT_RESPONSE: {
         key: "INCIDENT_RESPONSE",
         label: "Incident response",
         usesTestingType: false,
-        tabs: ["overview", "timeline", "indicators", "assets", "findings", "log", "requests", "report"],
+        tabs: ["overview", "timeline", "indicators", "assets", "findings", "qa", "log", "requests", "report"],
         // Tab names this profile words differently.
         tabLabels: { log: "Actions & decisions" },
     },
@@ -39,6 +39,7 @@ export const TABS = {
     requests: { label: "Client requests", records: "requests" },
     scope: { label: "Scope" },
     findings: { label: "Findings & evidence" },
+    qa: { label: "Quality review", ai: true },
     log: { label: "Operator log" },
     roe: { label: "Rules of engagement" },
     report: { label: "Report" },

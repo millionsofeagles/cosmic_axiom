@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Shield, FileText, Clock, Settings, AlertTriangle, Phone, Scale, Edit2, Archive, BookOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, Shield, FileText, Clock, Settings, AlertTriangle, Phone, Scale, Edit2, Archive, BookOpen, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import RoETemplateManager from "./RoETemplateManager";
 
@@ -80,7 +80,46 @@ const SettingsPanel = () => {
     const [roeSaving, setRoeSaving] = useState({});
     const [roeLastSaved, setRoeLastSaved] = useState({});
 
+    // Quality review settings
+    const [qaThreshold, setQaThreshold] = useState(80);
+    const [qaSaving, setQaSaving] = useState(false);
+    const [qaMessage, setQaMessage] = useState(null); // { ok, text }
+
     const token = localStorage.getItem("token");
+
+    const fetchQaThreshold = async () => {
+        try {
+            const res = await fetch(`${import.meta.env.VITE_SATELLITE_URL}/settings/qaThreshold`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                setQaThreshold(Number(data.value) || 80);
+            }
+        } catch (err) {
+            console.error("Failed to load QA threshold", err);
+        }
+    };
+
+    const handleQaSave = async () => {
+        setQaSaving(true);
+        setQaMessage(null);
+        try {
+            const res = await fetch(`${import.meta.env.VITE_SATELLITE_URL}/settings/qaThreshold`, {
+                method: "PUT",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify({ value: qaThreshold }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Save failed");
+            setQaThreshold(Number(data.value));
+            setQaMessage({ ok: true, text: "Saved." });
+        } catch (err) {
+            setQaMessage({ ok: false, text: err.message });
+        } finally {
+            setQaSaving(false);
+        }
+    };
 
     const fetchReportTemplate = async () => {
         try {
@@ -115,6 +154,8 @@ const SettingsPanel = () => {
     useEffect(() => {
         fetchReportTemplate();
         fetchRoeTemplates();
+        fetchQaThreshold();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Report template functions
@@ -200,6 +241,46 @@ const SettingsPanel = () => {
             setRoeSaving(prev => ({ ...prev, [sectionType]: false }));
         }
     };
+
+    const renderQualityReview = () => (
+        <div className="space-y-6 max-w-xl">
+            <div>
+                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    Quality Review
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Platform-wide settings for the AI finding quality review. The pass threshold decides
+                    which scores show green (at or above) or red (below) on every engagement's Quality review tab.
+                </p>
+            </div>
+
+            <div className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-3">
+                <label className="block">
+                    <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pass threshold (1–100)</span>
+                    <input
+                        type="number" min="1" max="100"
+                        value={qaThreshold}
+                        onChange={(e) => setQaThreshold(Math.min(100, Math.max(1, Number(e.target.value) || 1)))}
+                        className="w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                </label>
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleQaSave}
+                        disabled={qaSaving}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
+                    >
+                        {qaSaving ? "Saving..." : "Save"}
+                    </button>
+                    {qaMessage && (
+                        <span className={`text-sm ${qaMessage.ok ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                            {qaMessage.text}
+                        </span>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
 
     const renderReportTemplates = () => (
         <div className="space-y-6">
@@ -370,10 +451,10 @@ const SettingsPanel = () => {
         <div className="space-y-6">
             <div>
                 <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
-                    Template Management
+                    Platform Settings
                 </h3>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-                    Configure default content for report sections and Rules of Engagement sections.
+                    Default content for report and Rules of Engagement sections, and platform-wide quality review settings.
                 </p>
             </div>
 
@@ -410,6 +491,17 @@ const SettingsPanel = () => {
                     >
                         RoE Templates
                     </button>
+                    <button
+                        onClick={() => setActiveTab('quality-review')}
+                        className={`inline-flex items-center gap-1.5 py-2 px-1 border-b-2 font-medium text-sm transition-colors ${
+                            activeTab === 'quality-review'
+                                ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
+                        }`}
+                    >
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
+                        Quality Review
+                    </button>
                 </nav>
             </div>
 
@@ -418,6 +510,7 @@ const SettingsPanel = () => {
                 {activeTab === 'reports' && renderReportTemplates()}
                 {activeTab === 'roe' && renderRoeTemplates()}
                 {activeTab === 'roe-templates' && <RoETemplateManager />}
+                {activeTab === 'quality-review' && renderQualityReview()}
             </div>
         </div>
     );

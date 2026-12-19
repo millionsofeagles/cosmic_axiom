@@ -40,6 +40,22 @@ router.put("/:id", authenticateRequest, async (req, res) => {
 });
 
 // PUT /sections/findings/:id - Update finding data
+router.put("/findings/:id/qa", authenticateRequest, async (req, res) => {
+    try {
+        const response = await axios.put(`${SINGULARITY_URL}/sections/findings/${req.params.id}/qa`, req.body, {
+            headers: { Authorization: req.headers.authorization },
+        });
+        res.json(response.data);
+    } catch (error) {
+        console.error("Error saving QA result:", error.response?.data || error.message);
+        if (error.response) {
+            res.status(error.response.status).json(error.response.data);
+        } else {
+            res.status(500).json({ error: "Failed to save QA result" });
+        }
+    }
+});
+
 router.put("/findings/:id", authenticateRequest, async (req, res) => {
     try {
         const response = await axios.put(`${SINGULARITY_URL}/sections/findings/${req.params.id}`, req.body, {

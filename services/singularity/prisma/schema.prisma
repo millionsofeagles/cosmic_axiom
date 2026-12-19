@@ -65,6 +65,7 @@ model ReportFinding {
   sections       Section[]
   images         FindingImage[]  // 0 or more images associated with this finding
   evidence       FindingEvidence[]
+  qaResult       FindingQaResult?
 
   title          String
   description    String         @db.Text
@@ -84,6 +85,28 @@ model ReportFinding {
 
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+}
+
+// Platform-wide settings as key/value pairs (e.g. qaThreshold). Reads are
+// open to any authenticated user; writes are admin-only in the routes.
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// The last AI quality-review result for a finding; re-running a scan
+// overwrites it. UI-only: never rendered into generated reports.
+model FindingQaResult {
+  id              String        @id @default(uuid())
+  reportFinding   ReportFinding @relation(fields: [reportFindingId], references: [id], onDelete: Cascade)
+  reportFindingId String        @unique
+
+  overallScore    Int
+  // { categories: { completeness|technical|grammar: { score, issues: [...] } } }
+  result          Json
+  model           String?
+  analyzedAt      DateTime      @default(now())
 }
 
 model FindingImage {
