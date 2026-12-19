@@ -10,7 +10,7 @@ const store = new EvidenceStore();
 
 // POST /sections - Create and assign to report
 router.post("/", authenticateRequest, async (req, res) => {
-    const { reportId, type, position, title, description, recommendation, impact, reproductionSteps, reference, severity, tags, content, affectedSystems } = req.body;
+    const { reportId, type, position, title, description, recommendation, impact, reproductionSteps, reference, severity, tags, content, affectedSystems, scores } = req.body;
 
     console.log("POST /sections request body:", req.body);
 
@@ -58,6 +58,7 @@ router.post("/", authenticateRequest, async (req, res) => {
                     severity,
                     tags,
                     affectedSystems: affectedSystems || [],
+                    scores: scores || [],
                     // astral's /token/verify answers { valid, payload }; tolerate a flat payload too.
                     createdBy: req.user?.payload?.username ?? req.user?.username ?? null,
                 },
